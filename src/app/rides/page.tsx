@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import RidesMap from "@/components/rides-map";
+import { SignInPrompt } from "@/components/sign-in-prompt";
 
 interface Driver {
   id: string;
@@ -30,7 +31,7 @@ interface Ride {
 }
 
 export default function RidesPage() {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const [rides, setRides] = useState<Ride[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [viewMode, setViewMode] = useState<"list" | "map">("list");
@@ -52,6 +53,7 @@ export default function RidesPage() {
 
   // Fetch available locations from database
   useEffect(() => {
+    if (status !== "authenticated") return;
     const fetchLocations = async () => {
       try {
         const res = await fetch("/api/locations");
@@ -62,7 +64,7 @@ export default function RidesPage() {
       }
     };
     fetchLocations();
-  }, []);
+  }, [status]);
 
   // Close dropdowns when clicking outside
   useEffect(() => {
@@ -126,13 +128,14 @@ export default function RidesPage() {
 
   // Auto-search with debouncing when filters change
   useEffect(() => {
+    if (status !== "authenticated") return;
     const timeoutId = setTimeout(() => {
       fetchRides();
     }, 500); // 500ms debounce delay
 
     return () => clearTimeout(timeoutId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters.origin, filters.destination, filters.dateFrom, filters.dateTo, filters.university]);
+  }, [status, filters.origin, filters.destination, filters.dateFrom, filters.dateTo, filters.university]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -170,6 +173,14 @@ export default function RidesPage() {
   };
 
   const hasActiveFilters = filters.origin || filters.destination || filters.dateFrom || filters.dateTo || filters.university;
+
+  if (status === "unauthenticated") {
+    return (
+      <div className="min-h-[calc(100vh-64px)] bg-gray-50 flex items-center justify-center p-4">
+        <SignInPrompt title="Sign in to find a ride" message="Rides are only shown to signed-in students." />
+      </div>
+    );
+  }
 
   return (
     <div className="bg-gray-50 min-h-[calc(100vh-64px)]">

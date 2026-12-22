@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { notifyBookingRequest } from "@/lib/notifications";
+import { withAreaNames } from "@/lib/ride-privacy";
 
 // POST /api/rides/[id]/book - Create a booking for the current user
 export async function POST(
@@ -138,7 +139,10 @@ export async function POST(
  ride.destination
  );
 
- return NextResponse.json(booking, { status: 201 });
+ return NextResponse.json(
+ { ...booking, ride: withAreaNames(booking.ride) },
+ { status: 201 }
+ );
  } catch (error) {
  console.error("Error creating booking:", error);
  return NextResponse.json(

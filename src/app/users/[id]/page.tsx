@@ -3,6 +3,7 @@
 import { useState, useEffect, use } from "react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
+import { SignInPrompt } from "@/components/sign-in-prompt";
 
 interface Review {
   id: string;
@@ -51,7 +52,7 @@ export default function UserProfilePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -80,8 +81,8 @@ export default function UserProfilePage({
       }
     };
 
-    fetchUser();
-  }, [id]);
+    if (status === "authenticated") fetchUser();
+  }, [id, status]);
 
   const formatDate = (dateStr: string) => {
     return new Date(dateStr).toLocaleDateString("en-CA", {
@@ -107,6 +108,14 @@ export default function UserProfilePage({
       </div>
     );
   };
+
+  if (status === "unauthenticated") {
+    return (
+      <div className="min-h-[calc(100vh-64px)] bg-gray-50 flex items-center justify-center p-4">
+        <SignInPrompt title="Sign in to see this profile" message="Profiles are only shown to signed-in students." />
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (

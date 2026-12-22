@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, useEffect } from "react";
+import { useSession } from "next-auth/react";
 
 interface Driver {
   id: string;
@@ -25,10 +26,12 @@ const formatPrice = (price: number): string => {
 };
 
 export default function Home() {
+  const { status } = useSession();
   const [featuredRides, setFeaturedRides] = useState<Ride[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    if (status !== "authenticated") return;
     const fetchFeaturedRides = async () => {
       try {
         const response = await fetch("/api/rides?status=upcoming");
@@ -45,7 +48,7 @@ export default function Home() {
     };
 
     fetchFeaturedRides();
-  }, []);
+  }, [status]);
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
@@ -146,7 +149,14 @@ export default function Home() {
 
             {/* Right Content - Clean Ride Cards */}
             <div className="hidden lg:block space-y-4">
-              {isLoading ? (
+              {status === "unauthenticated" ? (
+                <div className="bg-white border border-purple-100/50 rounded-lg p-5 text-center text-gray-500">
+                  <Link href="/auth/signin" className="text-[#5140BF] font-medium hover:underline">
+                    Sign in
+                  </Link>{" "}
+                  to see upcoming rides
+                </div>
+              ) : isLoading ? (
                 // Loading state
                 <>
                   {[1, 2, 3].map((i) => (

@@ -7,6 +7,7 @@ import {
  notifyBookingDeclined,
  notifyBookingCancelled,
 } from "@/lib/notifications";
+import { areaLabel, isConfirmedBooking, withAreaNames } from "@/lib/ride-privacy";
 
 // GET /api/bookings/[id] - Get booking details
 export async function GET(
@@ -47,6 +48,11 @@ export async function GET(
  // Only passenger or driver can view booking details
  if (booking.passengerId !== session.user.id && booking.ride.driver.id !== session.user.id) {
  return NextResponse.json({ error: "Access denied" }, { status: 403 });
+ }
+
+ const isDriver = booking.ride.driver.id === session.user.id;
+ if (!isDriver && !isConfirmedBooking(booking.status)) {
+ return NextResponse.json({ ...booking, ride: withAreaNames(booking.ride) });
  }
 
  return NextResponse.json(booking);
@@ -217,8 +223,8 @@ export async function PATCH(
  driverName,
  booking.rideId,
  bookingId,
- booking.ride.origin,
- booking.ride.destination
+ areaLabel(booking.ride.origin),
+ areaLabel(booking.ride.destination)
  );
  } else if (status === "cancelled") {
  // Create system message for leaving (only if was accepted)
@@ -241,6 +247,10 @@ export async function PATCH(
  booking.ride.origin,
  booking.ride.destination
  );
+ }
+
+ if (!isDriver && !isConfirmedBooking(updatedBooking.status)) {
+ return NextResponse.json({ ...updatedBooking, ride: withAreaNames(updatedBooking.ride) });
  }
 
  return NextResponse.json(updatedBooking);
