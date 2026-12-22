@@ -2,9 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { withApproximateLocation } from "@/lib/ride-privacy";
 
 export async function GET(request: NextRequest) {
  try {
+ const session = await getServerSession(authOptions);
+ if (!session?.user?.id) {
+ return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+ }
+
  const { searchParams } = new URL(request.url);
  const origin = searchParams.get("origin");
  const destination = searchParams.get("destination");
@@ -22,19 +28,15 @@ export async function GET(request: NextRequest) {
  where.seatsAvailable = { gt: 0 };
  where.dateTime = { gte: new Date() };
  } else {
- // When including history, only filter by status if explicitly provided and not "all"
+ // History is personal: only rides the user drove or booked
+ where.OR = [
+ { driverId: session.user.id },
+ { bookings: { some: { passengerId: session.user.id } } },
+ ];
+ // Only filter by status if explicitly provided and not "all"
  if (status && status !== "all") {
  where.status = status;
  }
- // Otherwise, return all rides regardless of status
- }
-
- if (origin) {
- where.origin = { contains: origin };
- }
-
- if (destination) {
- where.destination = { contains: destination };
  }
 
  // Date range filtering
@@ -76,7 +78,15 @@ export async function GET(request: NextRequest) {
  orderBy: { dateTime: includeHistory ? "desc" : "asc" },
  });
 
- return NextResponse.json(rides);
+ // Exact places are only on the ride itself, for the people taking it. Search matches
+ // the area shown, so it can't be used to test for someone's street address.
+ const matches = (place: string, search: string | null) =>
+ !search || place.toLowerCase().includes(search.toLowerCase());
+ const visibleRides = rides
+ .map(withApproximateLocation)
+ .filter((ride) => matches(ride.origin, origin) && matches(ride.destination, destination));
+
+ return NextResponse.json(visibleRides);
  } catch (error) {
  console.error("Error fetching rides:", error);
  return NextResponse.json({ error: "Failed to fetch rides" }, { status: 500 });

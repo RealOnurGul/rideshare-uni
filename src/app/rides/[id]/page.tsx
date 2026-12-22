@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import RideDetailMap from "@/components/ride-detail-map";
+import { SignInPrompt } from "@/components/sign-in-prompt";
 import { MockPayment } from "@/components/mock-payment";
 import { CancellationPolicy } from "@/components/cancellation-policy";
 
@@ -39,7 +40,7 @@ interface Vehicle {
   model: string;
   year: number;
   color: string;
-  licensePlate: string;
+  licensePlate: string | null; // Only for the driver and accepted passengers
 }
 
 interface Ride {
@@ -72,7 +73,7 @@ export default function RideDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const router = useRouter();
   const [ride, setRide] = useState<Ride | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -99,8 +100,8 @@ export default function RideDetailPage({
   };
 
   useEffect(() => {
-    fetchRide();
-  }, [id]);
+    if (status === "authenticated") fetchRide();
+  }, [id, status]);
 
   const handleBookRide = async () => {
     if (!session) {
@@ -296,6 +297,16 @@ export default function RideDetailPage({
   
   // Check if user is a member (driver or accepted passenger)
   const isMember = isDriver || (userBooking?.status === "accepted");
+  // Completed passengers keep the exact places too (same rule as the API)
+  const seesExactPlaces = isMember || userBooking?.status === "completed";
+
+  if (status === "unauthenticated") {
+    return (
+      <div className="min-h-[calc(100vh-64px)] bg-gray-50 flex items-center justify-center p-4">
+        <SignInPrompt title="Sign in to see this ride" message="Ride details are only shown to signed-in students." />
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (
@@ -418,6 +429,11 @@ export default function RideDetailPage({
               </div>
 
               {/* Map */}
+              {!seesExactPlaces && (
+                <p className="mb-3 text-sm text-gray-500">
+                  Locations are approximate. The exact places and licence plate are shared once the driver accepts you.
+                </p>
+              )}
               {hasMapCoords && (
                 <RideDetailMap
                   originLat={ride.originLat!}
@@ -468,7 +484,8 @@ export default function RideDetailPage({
                         {ride.vehicle.year} {ride.vehicle.make} {ride.vehicle.model}
                       </p>
                       <p className="text-sm text-gray-600">
-                        {ride.vehicle.color} • {ride.vehicle.licensePlate}
+                        {ride.vehicle.color}
+                        {ride.vehicle.licensePlate && ` • ${ride.vehicle.licensePlate}`}
                       </p>
                     </div>
                   </div>

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { rideForViewer } from "@/lib/ride-privacy";
 import { notifyRideCancelled } from "@/lib/notifications";
 
 export async function GET(
@@ -9,6 +10,11 @@ export async function GET(
  { params }: { params: Promise<{ id: string }> }
 ) {
  try {
+ const session = await getServerSession(authOptions);
+ if (!session?.user?.id) {
+ return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+ }
+
  const { id } = await params;
 
  const ride = await prisma.ride.findUnique({
@@ -34,11 +40,12 @@ export async function GET(
  },
  });
 
- if (!ride) {
+ const visibleRide = ride && rideForViewer(ride, session.user.id);
+ if (!visibleRide) {
  return NextResponse.json({ error: "Ride not found" }, { status: 404 });
  }
 
- return NextResponse.json(ride);
+ return NextResponse.json(visibleRide);
  } catch (error) {
  console.error("Error fetching ride:", error);
  return NextResponse.json({ error: "Failed to fetch ride" }, { status: 500 });
