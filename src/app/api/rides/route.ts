@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { rowsVisibleTo } from "@/lib/demo";
+import { keepDemoFresh } from "@/lib/demo-refresh";
 import { withApproximateLocation } from "@/lib/ride-privacy";
 
 export async function GET(request: NextRequest) {
@@ -10,6 +12,7 @@ export async function GET(request: NextRequest) {
  if (!session?.user?.id) {
  return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
  }
+ await keepDemoFresh();
 
  const { searchParams } = new URL(request.url);
  const origin = searchParams.get("origin");
@@ -20,7 +23,7 @@ export async function GET(request: NextRequest) {
  const status = searchParams.get("status"); // "upcoming", "completed", "cancelled", or "all"
  const includeHistory = searchParams.get("history") === "true";
 
- const where: Record<string, unknown> = {};
+ const where: Record<string, unknown> = { ...rowsVisibleTo(session.user.id) };
 
  // Default: only show upcoming rides with available seats
  if (!includeHistory) {
@@ -109,7 +112,7 @@ export async function POST(request: NextRequest) {
 
  if (!user?.university) {
  return NextResponse.json(
- { error: "Please verify your university email before offering a ride. Go to your profile to complete verification." },
+ { error: "Please add your university before offering a ride. You can do that from your profile." },
  { status: 403 }
  );
  }

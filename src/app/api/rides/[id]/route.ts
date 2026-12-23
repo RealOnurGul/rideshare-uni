@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { bookingsVisibleTo, rowsVisibleTo } from "@/lib/demo";
+import { keepDemoFresh } from "@/lib/demo-refresh";
 import { rideForViewer } from "@/lib/ride-privacy";
 import { notifyRideCancelled } from "@/lib/notifications";
 
@@ -14,11 +16,12 @@ export async function GET(
  if (!session?.user?.id) {
  return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
  }
+ await keepDemoFresh();
 
  const { id } = await params;
 
  const ride = await prisma.ride.findUnique({
- where: { id },
+ where: { id, AND: rowsVisibleTo(session.user.id) },
  include: {
  driver: {
  select: { id: true, name: true, university: true, image: true },
@@ -27,6 +30,7 @@ export async function GET(
  select: { id: true, make: true, model: true, year: true, color: true, licensePlate: true },
  },
  bookings: {
+ where: bookingsVisibleTo(session.user.id),
  orderBy: { createdAt: "desc" },
  include: {
  passenger: {

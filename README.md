@@ -9,7 +9,7 @@ A rideshare platform exclusively for Canadian university students. Share rides, 
 ## Features
 
 - 🔐 **Google OAuth** - Secure sign-in with Google accounts
-- 🎓 **University Verification** - Platform for verified students
+- 👀 **Try the demo** - Look around as a made-up student, read-only, with rides that never go out of date
 - 🚗 **Offer Rides** - Share your trips and split costs
 - 🔍 **Find Rides** - Search and filter available rides
 - 🗺️ **Interactive Maps** - Search Canadian locations with draggable pins
@@ -172,7 +172,7 @@ src/
 - Uses PostgreSQL (configured in `prisma/schema.prisma`)
 - Free options: Neon, Supabase, or Railway
 - Run `npx prisma db push` to create tables
-- Run `npm run seed` to populate demo data
+- Run `npm run seed` to create the demo people and rides (only ever touches rows whose id starts with `demo-`)
 - View/edit data with `npx prisma studio`
 
 ## Deploying

@@ -4,17 +4,8 @@ export default function AccessibilityPage() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white py-12 px-4">
       <div className="max-w-4xl mx-auto">
-        <div className="bg-yellow-50 border-2 border-yellow-400 rounded-lg p-6 mb-8">
-          <h2 className="text-xl font-bold text-yellow-900 mb-3">⚠️ IMPORTANT DEMO SITE NOTICE</h2>
-          <p className="text-yellow-800 font-semibold">
-            This website is a DEMO/TEST SITE ONLY. This platform should NOT be used for actual ridesharing. 
-            There are NO guarantees regarding data safety, security, or privacy. All data may be deleted, 
-            modified, or exposed without notice. This is strictly a testing environment.
-          </p>
-        </div>
-
         <h1 className="text-4xl font-bold text-gray-900 mb-6">Accessibility Statement</h1>
-        <p className="text-gray-600 mb-8">Last updated: {new Date().toLocaleDateString()}</p>
+        <p className="text-gray-600 mb-8">Last updated: December 23, 2026</p>
 
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8 space-y-8">
           <section>

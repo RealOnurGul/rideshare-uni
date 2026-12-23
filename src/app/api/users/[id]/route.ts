@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { rowsVisibleTo } from "@/lib/demo";
 
 // GET /api/users/[id] - Get a user profile (signed-in users only)
 export async function GET(
@@ -17,7 +18,7 @@ export async function GET(
  const { id } = await params;
 
  const user = await prisma.user.findUnique({
- where: { id },
+ where: { id, AND: rowsVisibleTo(session.user.id) },
  select: {
  id: true,
  name: true,

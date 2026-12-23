@@ -124,7 +124,7 @@ Replace `YOUR_USERNAME` and `YOUR_REPO_NAME` with your actual GitHub username an
    npx prisma db push
    ```
 
-5. Seed demo data (adds 50 users, 40 rides):
+5. Seed demo data (adds the made-up students and rides):
    ```bash
    npm run seed
    ```
@@ -138,7 +138,7 @@ Replace `YOUR_USERNAME` and `YOUR_REPO_NAME` with your actual GitHub username an
 
 **What is this?** Lets people sign in with their Google account.
 
-**Do you need it?** No! People can still sign up with email/password. But if you want Google sign-in:
+**Do you need it?** Only if people should have their own accounts. Without it, "Try the demo" still works.
 
 1. Go to **https://console.cloud.google.com**
 2. Create a new project (or select existing)
@@ -186,13 +186,13 @@ A: No, you need to create one on Neon/Supabase first.
 A: Not yet, you need to deploy it to Vercel.
 
 **Q: Do I need Google OAuth?**  
-A: No! People can sign up with email/password. Google OAuth is optional.
+A: Only for real accounts. "Try the demo" works without it.
 
 **Q: Will people see the demo data?**  
-A: Yes! After you run `npm run seed`, they'll see 50 users and 40 rides.
+A: Yes! After you run `npm run seed`, they can try the demo.
 
 **Q: Can people create accounts?**  
-A: Yes! Anyone can sign up. They just can't create rides without a university email.
+A: Yes! Anyone can sign in with Google. They just can't create rides without a university email.
 
 **Q: What if I get stuck?**  
 A: Check the error messages in:

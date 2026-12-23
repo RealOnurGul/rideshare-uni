@@ -38,8 +38,8 @@ Use this checklist to ensure everything is ready for production launch.
 ### Functionality Tests
 - [ ] Homepage loads correctly
 - [ ] Browse rides (no login required)
-- [ ] Sign up works
-- [ ] Sign in works
+- [ ] Google sign-in works
+- [ ] "Try the demo" works
 - [ ] Create account and complete onboarding
 - [ ] Browse rides while logged in
 - [ ] Book a ride (with demo account)
@@ -108,7 +108,7 @@ GOOGLE_CLIENT_SECRET=your-client-secret
 - **Database**: Free tier on Neon/Supabase is sufficient for demo/launch
 - **Hosting**: Vercel free tier is perfect for launch
 - **Cost**: $0/month for launch phase
-- **Demo Data**: 50 users, 40 rides pre-seeded
+- **Demo Data**: Made-up students and rides
 - **University Verification**: 70+ Canadian universities supported
 
 ## Support

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { bookingsVisibleTo, isDemoId, messagesVisibleTo } from "@/lib/demo";
 
 // Helper to check if user can access ride chat
 async function canAccessChat(rideId: string, userId: string): Promise<boolean> {
@@ -55,7 +56,10 @@ export async function GET(
  const after = searchParams.get("after"); // Get messages after this timestamp
  const limit = Math.min(parseInt(searchParams.get("limit") || "50"), 100);
 
- const where: { rideId: string; createdAt?: { gt: Date } } = { rideId };
+ const where: { rideId: string; createdAt?: { gt: Date } } = {
+ rideId,
+ ...messagesVisibleTo(session.user.id),
+ };
  if (after) {
  where.createdAt = { gt: new Date(after) };
  }
@@ -89,7 +93,7 @@ export async function GET(
  select: { id: true, name: true, image: true },
  },
  bookings: {
- where: { status: "accepted" },
+ where: { status: "accepted", AND: bookingsVisibleTo(session.user.id) },
  include: {
  passenger: {
  select: { id: true, name: true, image: true },
@@ -208,8 +212,8 @@ export async function POST(
  (id) => id !== session.user.id
  );
 
- // Create notifications in bulk
- if (otherParticipantIds.length > 0) {
+ // Create notifications in bulk. People on a demo ride can't see each other.
+ if (otherParticipantIds.length > 0 && !isDemoId(rideId)) {
  await prisma.notification.createMany({
  data: otherParticipantIds.map((userId) => ({
  userId,

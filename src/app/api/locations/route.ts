@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { rowsVisibleTo } from "@/lib/demo";
 import { areaLabel } from "@/lib/ride-privacy";
 
 export async function GET() {
@@ -13,6 +14,7 @@ export async function GET() {
 
  // Get all unique origins and destinations from rides
  const rides = await prisma.ride.findMany({
+ where: rowsVisibleTo(session.user.id),
  select: {
  origin: true,
  destination: true,

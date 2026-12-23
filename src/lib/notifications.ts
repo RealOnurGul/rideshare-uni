@@ -1,3 +1,4 @@
+import { isDemoId } from "./demo";
 import { prisma } from "./prisma";
 
 type NotificationType = 
@@ -24,6 +25,9 @@ export async function createNotification({
   rideId,
   bookingId,
 }: CreateNotificationParams) {
+  // Demo visitors share these inboxes, so real people must not show up in them.
+  if (isDemoId(userId)) return null;
+
   // Check for duplicate notifications (same type, user, and booking/ride within last 5 minutes)
   const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
   const existing = await prisma.notification.findFirst({

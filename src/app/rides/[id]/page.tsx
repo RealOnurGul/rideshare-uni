@@ -8,6 +8,7 @@ import RideDetailMap from "@/components/ride-detail-map";
 import { SignInPrompt } from "@/components/sign-in-prompt";
 import { MockPayment } from "@/components/mock-payment";
 import { CancellationPolicy } from "@/components/cancellation-policy";
+import { showError } from "@/lib/show-error";
 
 interface Passenger {
   id: string;
@@ -111,7 +112,7 @@ export default function RideDetailPage({
 
     // Check if user has verified university
     if (!session.user?.university) {
-      setBookingMessage("Please verify your university email first. Go to your profile to complete verification.");
+      setBookingMessage("Please add your university first. You can do that from your profile.");
       return;
     }
 
@@ -141,7 +142,11 @@ export default function RideDetailPage({
       }
 
       setShowPayment(false);
-      setBookingMessage("Seat requested successfully! Payment held until ride completion.");
+      setBookingMessage(
+        data.status === "accepted"
+          ? "You're in! The driver accepted you, and the ride's chat is open."
+          : "Seat requested successfully! Payment held until ride completion."
+      );
       fetchRide();
     } catch (error) {
       setBookingMessage(
@@ -172,7 +177,7 @@ export default function RideDetailPage({
 
       fetchRide();
     } catch (error) {
-      console.error("Error updating booking:", error);
+      alert(error instanceof Error ? error.message : "Failed to update booking");
     } finally {
       setUpdatingBookingId(null);
     }
@@ -191,6 +196,8 @@ export default function RideDetailPage({
 
       if (res.ok) {
         router.push("/dashboard");
+      } else {
+        await showError(res);
       }
     } catch (error) {
       console.error("Error cancelling ride:", error);
@@ -212,6 +219,8 @@ export default function RideDetailPage({
 
       if (res.ok) {
         fetchRide();
+      } else {
+        await showError(res);
       }
     } catch (error) {
       console.error("Error cancelling booking:", error);
@@ -791,7 +800,7 @@ export default function RideDetailPage({
                       ) : !session ? (
                         "Sign in to Book"
                       ) : !session.user?.university ? (
-                        "Verify University First"
+                        "Add University First"
                       ) : (
                         "Book & Pay Now"
                       )}
@@ -816,7 +825,7 @@ export default function RideDetailPage({
                     {session && !session.user?.university && (
                       <p className="mt-3 text-sm text-center text-gray-500">
                         <Link href="/onboarding" className="text-purple-600 hover:text-purple-700 font-medium cursor-pointer">
-                          Verify your university
+                          Add your university
                         </Link>{" "}to join rides
                       </p>
                     )}

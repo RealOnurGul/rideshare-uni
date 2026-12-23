@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { isDemoId } from "@/lib/demo";
 import {
  notifyBookingAccepted,
  notifyBookingDeclined,
@@ -168,7 +169,7 @@ export async function PATCH(
  where: { id: booking.rideId },
  data: { seatsAvailable: { decrement: 1 } },
  });
- } else if (status === "cancelled" && booking.status === "accepted") {
+ } else if (status === "cancelled" && booking.status === "accepted" && !isDemoId(booking.rideId)) {
  // If cancelling an accepted booking, restore the seat
  await tx.ride.update({
  where: { id: booking.rideId },
@@ -228,7 +229,7 @@ export async function PATCH(
  );
  } else if (status === "cancelled") {
  // Create system message for leaving (only if was accepted)
- if (booking.status === "accepted") {
+ if (booking.status === "accepted" && !isDemoId(booking.rideId)) {
  await prisma.message.create({
  data: {
  rideId: booking.rideId,

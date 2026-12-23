@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback, Suspense } from "react";
 import { useSession } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { showError } from "@/lib/show-error";
 
 interface Participant {
   id: string;
@@ -209,6 +210,7 @@ function ChatsPageContent() {
       } else {
         setMessages((prev) => prev.filter((msg) => msg.id !== optimisticMessage.id));
         setNewMessage(messageContent);
+        await showError(res);
       }
     } catch (error) {
       setMessages((prev) => prev.filter((msg) => msg.id !== optimisticMessage.id));

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { showError } from "@/lib/show-error";
 
 interface Vehicle {
   id: string;
@@ -111,6 +112,8 @@ export default function VehiclesPage() {
       const res = await fetch(`/api/vehicles/${id}`, { method: "DELETE" });
       if (res.ok) {
         fetchVehicles();
+      } else {
+        await showError(res);
       }
     } catch (err) {
       console.error("Error deleting vehicle:", err);
@@ -126,6 +129,8 @@ export default function VehiclesPage() {
       });
       if (res.ok) {
         fetchVehicles();
+      } else {
+        await showError(res);
       }
     } catch (err) {
       console.error("Error setting default:", err);

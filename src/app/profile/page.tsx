@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useSession, signOut } from "next-auth/react";
 import Link from "next/link";
+import { DeleteAccount } from "@/components/delete-account";
 
 interface Review {
   id: string;
@@ -225,7 +226,7 @@ export default function ProfilePage() {
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                   </svg>
-                  University not verified
+                  No university added
                 </span>
               )}
 
@@ -297,28 +298,28 @@ export default function ProfilePage() {
               </div>
               <div className="flex items-center gap-2">
                 <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs font-medium">
-                  Verified via Google
+                  {session.user?.isDemo ? "Made-up account" : "Verified via Google"}
                 </span>
               </div>
             </div>
             <div className="p-6 flex items-center justify-between">
               <div>
-                <div className="font-medium text-gray-900">University Email</div>
+                <div className="font-medium text-gray-900">University</div>
                 <div className="text-sm text-gray-500">
-                  {session.user?.university ? "Verified" : "Not verified yet"}
+                  {session.user?.university || "Not added yet"}
                 </div>
               </div>
               {!session.user?.university && (
-                <button className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg transition-colors cursor-pointer">
-                  Verify University
-                </button>
+                <Link href="/onboarding" className="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium rounded-lg transition-colors cursor-pointer">
+                  Add University
+                </Link>
               )}
             </div>
             <div className="p-6 flex items-center justify-between">
               <div>
                 <div className="font-medium text-gray-900">Member Since</div>
                 <div className="text-sm text-gray-500">
-                  {new Date().toLocaleDateString("en-US", {
+                  {userProfile && new Date(userProfile.memberSince).toLocaleDateString("en-US", {
                     month: "long",
                     year: "numeric",
                   })}
@@ -556,6 +557,11 @@ export default function ProfilePage() {
                 Sign Out
               </button>
             </div>
+            {!session.user?.isDemo && (
+              <div className="mt-6 pt-6 border-t border-gray-100">
+                <DeleteAccount />
+              </div>
+            )}
           </div>
         </div>
       </div>
