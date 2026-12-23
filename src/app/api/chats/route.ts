@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { bookingsVisibleTo, messagesVisibleTo } from "@/lib/demo";
+import { keepDemoFresh } from "@/lib/demo-refresh";
 
 // GET /api/chats - Get all chats the user has access to
 export async function GET() {
@@ -10,6 +12,7 @@ export async function GET() {
  if (!session?.user?.id) {
  return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
  }
+ await keepDemoFresh();
 
  const userId = session.user.id;
 
@@ -23,7 +26,7 @@ export async function GET() {
  select: { id: true, name: true, image: true },
  },
  bookings: {
- where: { status: "accepted" },
+ where: { status: "accepted", AND: bookingsVisibleTo(userId) },
  include: {
  passenger: {
  select: { id: true, name: true, image: true },
@@ -31,6 +34,7 @@ export async function GET() {
  },
  },
  messages: {
+ where: messagesVisibleTo(userId),
  orderBy: { createdAt: "desc" },
  take: 1,
  select: {
@@ -44,7 +48,7 @@ export async function GET() {
  },
  _count: {
  select: {
- messages: true,
+ messages: { where: messagesVisibleTo(userId) },
  },
  },
  },
@@ -66,7 +70,7 @@ export async function GET() {
  select: { id: true, name: true, image: true },
  },
  bookings: {
- where: { status: "accepted" },
+ where: { status: "accepted", AND: bookingsVisibleTo(userId) },
  include: {
  passenger: {
  select: { id: true, name: true, image: true },
@@ -74,6 +78,7 @@ export async function GET() {
  },
  },
  messages: {
+ where: messagesVisibleTo(userId),
  orderBy: { createdAt: "desc" },
  take: 1,
  select: {
@@ -87,7 +92,7 @@ export async function GET() {
  },
  _count: {
  select: {
- messages: true,
+ messages: { where: messagesVisibleTo(userId) },
  },
  },
  },

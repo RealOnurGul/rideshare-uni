@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { keepDemoFresh } from "@/lib/demo-refresh";
 
 // GET /api/bookings/pending-confirmation - Get bookings that need confirmation
 export async function GET() {
@@ -10,6 +11,7 @@ export async function GET() {
  if (!session?.user?.id) {
  return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
  }
+ await keepDemoFresh();
 
  const now = new Date();
 

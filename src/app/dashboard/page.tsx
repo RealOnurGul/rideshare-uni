@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { DriverRatingModal } from "@/components/driver-rating-modal";
 import { ReviewCountdown } from "@/components/review-countdown";
+import { showError } from "@/lib/show-error";
 
 interface Passenger {
   id: string;
@@ -186,6 +187,8 @@ export default function DashboardPage() {
 
       if (res.ok) {
         fetchData();
+      } else {
+        await showError(res);
       }
     } catch (error) {
       console.error("Error cancelling ride:", error);
@@ -215,6 +218,8 @@ export default function DashboardPage() {
       if (res.ok) {
         setDevModeOverride(null); // Reset dev mode
         fetchData();
+      } else {
+        await showError(res);
       }
     } catch (error) {
       console.error("Error completing ride:", error);
@@ -242,6 +247,8 @@ export default function DashboardPage() {
 
       if (res.ok) {
         fetchData();
+      } else {
+        await showError(res);
       }
     } catch (error) {
       console.error("Error cancelling booking:", error);
@@ -261,6 +268,8 @@ export default function DashboardPage() {
 
       if (res.ok) {
         fetchData();
+      } else {
+        await showError(res);
       }
     } catch (error) {
       console.error("Error updating booking:", error);

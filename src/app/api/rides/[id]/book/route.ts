@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { isDemoId } from "@/lib/demo";
 import { notifyBookingRequest } from "@/lib/notifications";
-import { withAreaNames } from "@/lib/ride-privacy";
+import { isConfirmedBooking, withAreaNames } from "@/lib/ride-privacy";
 
 // POST /api/rides/[id]/book - Create a booking for the current user
 export async function POST(
@@ -91,7 +92,7 @@ export async function POST(
 
  if (!currentUser?.university) {
  return NextResponse.json(
- { error: "Please verify your university email before joining a ride. Go to your profile to complete verification." },
+ { error: "Please add your university before joining a ride. You can do that from your profile." },
  { status: 403 }
  );
  }
@@ -113,7 +114,9 @@ export async function POST(
  data: {
  rideId,
  passengerId: session.user.id,
- status: "pending",
+ // Nobody is behind a demo driver to answer, so they say yes straight away.
+ // Demo rides keep their seats, or they would fill up for good.
+ status: isDemoId(rideId) ? "accepted" : "pending",
  paymentStatus: "held",
  paymentAmount: ride.pricePerSeat,
  paidAt: new Date(),
@@ -140,7 +143,9 @@ export async function POST(
  );
 
  return NextResponse.json(
- { ...booking, ride: withAreaNames(booking.ride) },
+ isConfirmedBooking(booking.status)
+ ? booking
+ : { ...booking, ride: withAreaNames(booking.ride) },
  { status: 201 }
  );
  } catch (error) {

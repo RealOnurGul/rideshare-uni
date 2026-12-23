@@ -4,7 +4,7 @@ import "./globals.css";
 import { Providers } from "@/components/providers";
 import { Navbar } from "@/components/navbar";
 import { PendingConfirmationsBanner } from "@/components/pending-confirmations-banner";
-import { DemoDisclaimer } from "@/components/demo-disclaimer";
+import { DemoBanner } from "@/components/demo-banner";
 import { Analytics } from "@vercel/analytics/next";
 
 const inter = Inter({
@@ -27,7 +27,7 @@ export default function RootLayout({
       <body className={`${inter.variable} font-sans antialiased`} suppressHydrationWarning>
         <Providers>
           <Navbar />
-          <DemoDisclaimer />
+          <DemoBanner />
           <PendingConfirmationsBanner />
           <main className="flex-1">{children}</main>
           <Analytics />

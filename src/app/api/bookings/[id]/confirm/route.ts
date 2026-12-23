@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { isDemoId } from "@/lib/demo";
 
 // POST /api/bookings/[id]/confirm - Confirm ride completion and optionally leave a review
 export async function POST(
@@ -40,6 +41,11 @@ export async function POST(
  { error: "Only the passenger can confirm this booking" },
  { status: 403 }
  );
+ }
+
+ // Demo rides come round again instead of finishing
+ if (isDemoId(booking.rideId)) {
+ return NextResponse.json({ error: "Demo rides can't be confirmed" }, { status: 400 });
  }
 
  // Check if booking is accepted

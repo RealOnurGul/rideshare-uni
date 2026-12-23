@@ -13,7 +13,6 @@ export default function OnboardingPage() {
   
   const [formData, setFormData] = useState({
     universityEmail: "",
-    phone: "",
   });
 
   useEffect(() => {
@@ -45,12 +44,6 @@ export default function OnboardingPage() {
       return;
     }
 
-    // Validate phone (optional but if provided, should be valid)
-    if (formData.phone && !/^[\d\s\-\+\(\)]{10,}$/.test(formData.phone)) {
-      setError("Please enter a valid phone number");
-      return;
-    }
-
     setIsSubmitting(true);
 
     try {
@@ -59,7 +52,6 @@ export default function OnboardingPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           universityEmail: formData.universityEmail,
-          phone: formData.phone || null,
         }),
       });
 
@@ -101,7 +93,7 @@ export default function OnboardingPage() {
             </div>
             <h1 className="text-2xl font-bold text-gray-900">Complete Your Profile</h1>
             <p className="text-gray-600 mt-2">
-              Welcome, {session?.user?.name || "there"}! Just a few more details to get started.
+              Welcome, {session?.user?.name || "there"}! One more detail to get started.
             </p>
           </div>
 
@@ -143,24 +135,7 @@ export default function OnboardingPage() {
                 required
               />
               <p className="mt-2 text-sm text-gray-500">
-                Accepted: @mcgill.ca, @concordia.ca, @umontreal.ca
-              </p>
-            </div>
-
-            {/* Phone */}
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
-                Phone Number <span className="text-gray-400">(optional)</span>
-              </label>
-              <input
-                type="tel"
-                value={formData.phone}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                placeholder="+1 (514) 123-4567"
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-              />
-              <p className="mt-2 text-sm text-gray-500">
-                For ride coordination. Only shared with confirmed ride partners.
+                This demo only uses it to work out your university. It isn&apos;t saved, and no email is sent.
               </p>
             </div>
 

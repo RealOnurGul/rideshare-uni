@@ -1,541 +1,281 @@
 import { PrismaClient } from "@prisma/client";
-import bcrypt from "bcryptjs";
+import { DEMO_ID_PREFIX, DEMO_VISITOR_ID } from "../src/lib/demo";
+
+// Fills the site with made-up people and rides. Safe to run again at any time: it
+// only touches rows whose id starts with "demo-", never anyone who signed in with
+// Google. The dates stay current by themselves, see src/lib/demo-refresh.ts.
 
 const prisma = new PrismaClient();
 
-// Canadian cities and locations
-const canadianLocations = [
-  { city: "Montreal", lat: 45.5017, lng: -73.5673 },
-  { city: "Toronto", lat: 43.6532, lng: -79.3832 },
-  { city: "Ottawa", lat: 45.4215, lng: -75.6972 },
-  { city: "Quebec City", lat: 46.8139, lng: -71.2080 },
-  { city: "Kingston", lat: 44.2312, lng: -76.4860 },
-  { city: "London", lat: 42.9849, lng: -81.2453 },
-  { city: "Hamilton", lat: 43.2557, lng: -79.8711 },
-  { city: "Windsor", lat: 42.3149, lng: -83.0364 },
+const DAY = 24 * 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+
+const people = [
+  { key: "maya", name: "Maya Tremblay", university: "McGill University", bio: "Montreal to Toronto most months. Always up for a coffee stop.", car: ["Honda", "Civic", 2019, "Blue"] },
+  { key: "leo", name: "Leo Marchetti", university: "University of Toronto", bio: "Quiet car, good playlists.", car: ["Toyota", "Corolla", 2020, "Silver"] },
+  { key: "amara", name: "Amara Okafor", university: "University of Ottawa", bio: "Heading home every other weekend.", car: ["Mazda", "CX-5", 2021, "Red"] },
+  { key: "noah", name: "Noah Bergstrom", university: "Queen's University", bio: "Room for skis on the roof.", car: ["Subaru", "Outback", 2018, "Green"] },
+  { key: "priya", name: "Priya Raman", university: "University of Waterloo", bio: "Podcasts over radio.", car: ["Hyundai", "Elantra", 2022, "White"] },
+  { key: "theo", name: "Theo Lavoie", university: "Université Laval", bio: "Québec City and back, twice a month.", car: ["Toyota", "RAV4", 2019, "Black"] },
+  { key: "chloe", name: "Chloe Whitfield", university: "Western University", bio: "Early starts, always on time.", car: ["Honda", "Fit", 2017, "Gray"] },
+  { key: "samir", name: "Samir Haddad", university: "Concordia University", bio: "Splitting gas beats the bus.", car: ["Nissan", "Sentra", 2021, "Blue"] },
+  { key: "grace", name: "Grace Lin", university: "McMaster University", bio: "Will bring snacks." },
+  { key: "omar", name: "Omar Diallo", university: "Concordia University", bio: "Visiting friends in Ottawa a lot this year." },
+  { key: "elise", name: "Elise Fontaine", university: "Université de Montréal", bio: "Light packer." },
+  { key: "jonah", name: "Jonah Feldman", university: "York University", bio: "Happy to share the driving chat, not the driving." },
 ];
 
-// Expanded list of Canadian universities
-const universities = [
-  "McGill University",
-  "Concordia University",
-  "Université de Montréal",
-  "University of Toronto",
-  "University of Ottawa",
-  "University of British Columbia",
-  "McMaster University",
-  "University of Alberta",
-  "University of Waterloo",
-  "Western University",
-  "Queen's University",
-  "University of Calgary",
-  "Simon Fraser University",
-  "York University",
-  "Dalhousie University",
-  "Université Laval",
-  "University of Victoria",
-  "University of Saskatchewan",
-];
-
-// Map of university domains
-const universityDomains: Record<string, string> = {
-  "McGill University": "mcgill.ca",
-  "Concordia University": "mail.concordia.ca",
-  "Université de Montréal": "umontreal.ca",
-  "University of Toronto": "mail.utoronto.ca",
-  "University of Ottawa": "uottawa.ca",
-  "University of British Columbia": "student.ubc.ca",
-  "McMaster University": "mcmaster.ca",
-  "University of Alberta": "ualberta.ca",
-  "University of Waterloo": "uwaterloo.ca",
-  "Western University": "uwo.ca",
-  "Queen's University": "queensu.ca",
-  "University of Calgary": "ucalgary.ca",
-  "Simon Fraser University": "sfu.ca",
-  "York University": "my.yorku.ca",
-  "Dalhousie University": "dal.ca",
-  "Université Laval": "ulaval.ca",
-  "University of Victoria": "uvic.ca",
-  "University of Saskatchewan": "usask.ca",
+// Public meeting points, so nobody's address is needed even in made-up data.
+const places = {
+  montreal: { label: "Berri-UQAM Station, Montreal, QC", lat: 45.5152, lng: -73.5612 },
+  toronto: { label: "Union Station, Toronto, ON", lat: 43.6453, lng: -79.3806 },
+  ottawa: { label: "Rideau Centre, Ottawa, ON", lat: 45.4255, lng: -75.6919 },
+  quebec: { label: "Gare du Palais, Quebec City, QC", lat: 46.8174, lng: -71.2139 },
+  kingston: { label: "Kingston Bus Terminal, Kingston, ON", lat: 44.2576, lng: -76.5333 },
+  london: { label: "London Station, London, ON", lat: 42.9814, lng: -81.2464 },
+  hamilton: { label: "Hamilton GO Centre, Hamilton, ON", lat: 43.2529, lng: -79.8692 },
 };
+type Place = keyof typeof places;
 
-// Separate male and female first names for proper gender matching
-const maleFirstNames = [
-  "Liam", "Noah", "Oliver", "Ethan", "Aiden", "Lucas", "Mason", "Jackson",
-  "James", "Benjamin", "Henry", "Alexander", "Michael", "Daniel", "Matthew", "David",
-  "Nathan", "Samuel", "Jacob", "Ryan", "Tyler", "Nicholas", "Andrew", "Christopher",
-  "Joshua", "Connor", "Jonathan", "Caleb", "Luke", "Jack", "Owen", "Isaac",
-  "Sebastian", "Julian", "Aiden", "Evan", "Adam", "Nathaniel", "Max", "Leo"
+interface Trip {
+  driver: string;
+  from: Place;
+  to: Place;
+  price: number;
+  seats: number;
+  riders?: string[];
+  asking?: string[]; // Requested a seat, not answered yet
+  notes?: string;
+  pets?: boolean;
+  luggage?: "none" | "small" | "medium" | "large";
+}
+
+// One roughly every day for four weeks, then they start over.
+const upcoming: Trip[] = [
+  { driver: "leo", from: "toronto", to: "montreal", price: 45, seats: 4, riders: ["maya", "grace"], notes: "Stopping in Kingston for lunch." },
+  { driver: "amara", from: "ottawa", to: "toronto", price: 38, seats: 3, riders: ["omar"] },
+  { driver: "theo", from: "quebec", to: "montreal", price: 25, seats: 4, riders: ["elise"], pets: true },
+  { driver: "maya", from: "montreal", to: "toronto", price: 45, seats: 4, riders: ["omar", "elise"], asking: ["jonah"], notes: "Leaving on time, I have a dinner to get to." },
+  { driver: "chloe", from: "london", to: "toronto", price: 22, seats: 3 },
+  { driver: "samir", from: "montreal", to: "ottawa", price: 20, seats: 4, riders: ["elise"], luggage: "small" },
+  { driver: "noah", from: "kingston", to: "toronto", price: 28, seats: 3, riders: ["jonah"], pets: true, luggage: "large" },
+  { driver: "priya", from: "hamilton", to: "ottawa", price: 42, seats: 3, notes: "Podcast suggestions welcome." },
+  { driver: "leo", from: "toronto", to: "kingston", price: 26, seats: 4, riders: ["grace"] },
+  { driver: "amara", from: "ottawa", to: "montreal", price: 20, seats: 3 },
+  { driver: "theo", from: "montreal", to: "quebec", price: 25, seats: 4, riders: ["maya"], pets: true, notes: "Can drop off near Old Québec." },
+  { driver: "chloe", from: "london", to: "hamilton", price: 18, seats: 3, luggage: "small" },
+  { driver: "samir", from: "ottawa", to: "montreal", price: 20, seats: 4, riders: ["omar"] },
+  { driver: "maya", from: "toronto", to: "montreal", price: 45, seats: 4, riders: ["jonah"], asking: ["grace"] },
+  { driver: "noah", from: "kingston", to: "montreal", price: 30, seats: 3, luggage: "large" },
+  { driver: "priya", from: "toronto", to: "london", price: 22, seats: 3, riders: ["jonah"] },
+  { driver: "leo", from: "toronto", to: "ottawa", price: 38, seats: 4 },
+  { driver: "amara", from: "ottawa", to: "kingston", price: 22, seats: 3, riders: ["omar"] },
+  { driver: "theo", from: "quebec", to: "ottawa", price: 40, seats: 4, pets: true },
+  { driver: "chloe", from: "toronto", to: "london", price: 22, seats: 3, riders: ["grace"] },
+  { driver: "samir", from: "montreal", to: "quebec", price: 25, seats: 4 },
+  { driver: "maya", from: "montreal", to: "ottawa", price: 20, seats: 4, notes: "Day trip, coming back the same evening." },
+  { driver: "noah", from: "toronto", to: "kingston", price: 28, seats: 3, luggage: "large" },
+  { driver: "priya", from: "hamilton", to: "montreal", price: 50, seats: 3, riders: ["elise"] },
 ];
 
-const femaleFirstNames = [
-  "Emma", "Olivia", "Sophia", "Isabella", "Mia", "Charlotte", "Amelia", "Harper",
-  "Emily", "Abigail", "Elizabeth", "Ella", "Avery", "Sofia", "Scarlett", "Grace",
-  "Chloe", "Victoria", "Riley", "Aria", "Lily", "Natalie", "Zoe", "Hannah",
-  "Lillian", "Addison", "Aubrey", "Eleanor", "Stella", "Savannah", "Leah", "Audrey",
-  "Bella", "Nora", "Lucy", "Anna", "Caroline", "Maya", "Layla", "Penelope"
+const past: (Trip & { rating: number; review: string; back?: string })[] = [
+  { driver: "maya", from: "montreal", to: "toronto", price: 45, seats: 4, riders: ["grace"], rating: 5, review: "Smooth trip and a very good playlist.", back: "Right on time, great company." },
+  { driver: "leo", from: "toronto", to: "montreal", price: 45, seats: 4, riders: ["maya"], rating: 5, review: "Easy pickup and a comfortable car.", back: "Would happily drive with Maya again." },
+  { driver: "theo", from: "montreal", to: "quebec", price: 25, seats: 4, riders: ["maya"], rating: 4, review: "Friendly driver. We hit some traffic but he kept us posted." },
+  { driver: "maya", from: "toronto", to: "montreal", price: 45, seats: 4, riders: ["omar"], rating: 5, review: "Made the drive feel short.", back: "Lovely to chat with." },
+  { driver: "amara", from: "ottawa", to: "toronto", price: 38, seats: 3, riders: ["jonah"], rating: 5, review: "Careful driver, clean car." },
+  { driver: "samir", from: "montreal", to: "ottawa", price: 20, seats: 4, riders: ["elise"], rating: 4, review: "Good value and on time." },
+  { driver: "noah", from: "kingston", to: "toronto", price: 28, seats: 3, riders: ["grace"], rating: 5, review: "My skis made it in one piece." },
+  { driver: "chloe", from: "london", to: "toronto", price: 22, seats: 3, riders: ["jonah"], rating: 5, review: "Left exactly when she said she would." },
+  { driver: "priya", from: "hamilton", to: "ottawa", price: 42, seats: 3, riders: ["omar"], rating: 4, review: "Great podcast picks." },
 ];
 
-const lastNames = [
-  "Smith", "Johnson", "Williams", "Brown", "Jones", "Garcia", "Miller", "Davis",
-  "Rodriguez", "Martinez", "Hernandez", "Lopez", "Wilson", "Anderson", "Thomas", "Taylor",
-  "Moore", "Jackson", "Martin", "Lee", "Thompson", "White", "Harris", "Sanchez",
-  "Clark", "Ramirez", "Lewis", "Robinson", "Walker", "Young", "Allen", "King",
+const chat = [
+  (driver: string, rider: string) => [
+    [rider, "Hi! Thanks for having me along. Is the main entrance a good place to meet?"],
+    [driver, "Hey! Yes, main entrance is perfect. I'll be there ten minutes early."],
+    [rider, "Great. I only have a backpack."],
+    [driver, "Easy. See you then!"],
+  ],
+  (driver: string, rider: string) => [
+    [rider, "Hello! Are we stopping on the way?"],
+    [driver, "One coffee stop about halfway."],
+    [rider, "Perfect, coffee's on me."],
+  ],
+  (driver: string, rider: string) => [
+    [driver, "Welcome aboard! Any luggage?"],
+    [rider, "One small suitcase, if that fits."],
+    [driver, "Plenty of room."],
+    [rider, "Amazing, see you soon."],
+  ],
 ];
 
-const vehicleMakes = ["Toyota", "Honda", "Ford", "Chevrolet", "Nissan", "Hyundai", "Mazda", "Subaru"];
-const vehicleModels: Record<string, string[]> = {
-  "Toyota": ["Camry", "Corolla", "RAV4", "Prius", "Highlander"],
-  "Honda": ["Civic", "Accord", "CR-V", "Pilot", "Fit"],
-  "Ford": ["Fusion", "Focus", "Escape", "Explorer", "Mustang"],
-  "Chevrolet": ["Malibu", "Cruze", "Equinox", "Tahoe", "Impala"],
-  "Nissan": ["Altima", "Sentra", "Rogue", "Pathfinder", "Versa"],
-  "Hyundai": ["Elantra", "Sonata", "Tucson", "Santa Fe", "Accent"],
-  "Mazda": ["Mazda3", "Mazda6", "CX-5", "CX-9", "CX-3"],
-  "Subaru": ["Impreza", "Legacy", "Outback", "Forester", "Crosstrek"],
-};
-
-const colors = ["Black", "White", "Silver", "Gray", "Blue", "Red", "Green", "Brown"];
-
-function randomElement<T>(array: T[]): T {
-  return array[Math.floor(Math.random() * array.length)];
-}
-
-function randomInt(min: number, max: number): number {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
-}
-
-function randomFloat(min: number, max: number): number {
-  return Math.random() * (max - min) + min;
-}
-
-function randomDate(start: Date, end: Date): Date {
-  return new Date(start.getTime() + Math.random() * (end.getTime() - start.getTime()));
-}
-
-function generateLicensePlate(): string {
-  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-  const numbers = "0123456789";
-  return `${randomElement(Array.from(letters))}${randomElement(Array.from(letters))}${randomElement(Array.from(letters))} ${randomElement(Array.from(numbers))}${randomElement(Array.from(numbers))}${randomElement(Array.from(numbers))}`;
-}
-
-function generateEmail(firstName: string, lastName: string, domain: string): string {
-  const formats = [
-    `${firstName.toLowerCase()}.${lastName.toLowerCase()}`,
-    `${firstName.toLowerCase()}${lastName.toLowerCase()}`,
-    `${firstName.toLowerCase()}${lastName[0].toLowerCase()}${randomInt(1, 99)}`,
-    `${lastName.toLowerCase()}.${firstName.toLowerCase()}`,
-  ];
-  return `${randomElement(formats)}@${domain}`;
-}
+const userId = (key: string) => `${DEMO_ID_PREFIX}user-${key}`;
+const vehicleId = (key: string) => `${DEMO_ID_PREFIX}vehicle-${key}`;
+const nameOf = (key: string) => people.find((person) => person.key === key)!.name;
+const area = (place: Place) => places[place].label.split(", ").slice(1).join(", ");
 
 async function main() {
-  console.log("🌱 Starting seed...");
-
-  // Clear existing data (optional - comment out if you want to keep existing data)
-  console.log("🧹 Cleaning database...");
-  await prisma.review.deleteMany();
-  await prisma.message.deleteMany();
-  await prisma.notification.deleteMany();
-  await prisma.booking.deleteMany();
-  await prisma.ride.deleteMany();
-  await prisma.vehicle.deleteMany();
-  await prisma.account.deleteMany();
-  await prisma.session.deleteMany();
-  await prisma.user.deleteMany();
-
-  // Create users
-  console.log("👥 Creating users...");
-  const users: any[] = [];
-  
-  // Fetch young people images from RandomUser API (age 20-30)
-  console.log("📸 Fetching profile pictures...");
-  const imageCache: string[] = [];
-  for (let i = 0; i < 50; i++) {
-    const gender = i % 2 === 0 ? 'female' : 'male';
-    try {
-      const response = await fetch(`https://randomuser.me/api/?gender=${gender}&seed=${i}&nat=ca,us&age=20-30`);
-      const data = await response.json();
-      if (data.results && data.results[0] && data.results[0].picture && data.results[0].picture.large) {
-        imageCache.push(data.results[0].picture.large);
-      } else {
-        // Fallback to portrait service
-        const portraitId = i % 99;
-        imageCache.push(`https://randomuser.me/api/portraits/${gender === 'female' ? 'women' : 'men'}/${portraitId}.jpg`);
-      }
-    } catch (error) {
-      // Fallback to portrait service on error
-      const portraitId = i % 99;
-      imageCache.push(`https://randomuser.me/api/portraits/${gender === 'female' ? 'women' : 'men'}/${portraitId}.jpg`);
-    }
-    // Small delay to avoid rate limiting
-    await new Promise(resolve => setTimeout(resolve, 100));
-  }
-  
-  // Create 50 users with proper gender matching
-  for (let i = 0; i < 50; i++) {
-    // Determine gender first (50/50 split)
-    const isFemale = i % 2 === 0;
-    const firstName = isFemale 
-      ? randomElement(femaleFirstNames)
-      : randomElement(maleFirstNames);
-    const lastName = randomElement(lastNames);
-    const university = randomElement(universities);
-    const domain = universityDomains[university];
-    const email = generateEmail(firstName, lastName, domain);
-    
-    // Hash a simple password for all seed users
-    const hashedPassword = await bcrypt.hash("password123", 10);
-    
-    // Use cached image from RandomUser API
-    const imageUrl = imageCache[i];
-    
-    const fullName = `${firstName} ${lastName}`;
-    
-    // Generate phone number (Canadian format)
-    const areaCodes = ["514", "438", "450", "418", "819", "613", "416", "647", "437", "905", "289", "365", "604", "778", "250", "236", "403", "587", "780", "306", "204", "902", "506"];
-    const areaCode = randomElement(areaCodes);
-    
-    const user = await prisma.user.create({
-      data: {
-        name: fullName,
-        email,
-        university,
-        password: hashedPassword,
-        phone: `+1 (${areaCode}) ${randomInt(200, 999)}-${randomInt(1000, 9999)}`,
-        image: imageUrl,
-        bio: i % 3 === 0 ? randomElement([
-          "Love road trips and meeting new people!",
-          "Student at " + university.split(" ")[0] + ". Always down for a ride!",
-          "Looking to split gas costs with fellow students.",
-          null,
-        ]) : null,
-        emailVerified: new Date(),
-        createdAt: randomDate(new Date(2024, 0, 1), new Date()),
-      },
-    });
-    users.push(user);
+  if (!people.some((person) => userId(person.key) === DEMO_VISITOR_ID)) {
+    throw new Error(`The demo visitor ${DEMO_VISITOR_ID} is missing`);
   }
 
-  console.log(`✅ Created ${users.length} users`);
+  // Departures between 8:00 and 18:00 in Montreal and Toronto (13:00 to 23:00 UTC).
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const departure = (day: number, index: number) =>
+    new Date(today.getTime() + day * DAY + (13 + ((index * 3) % 11)) * 60 * MINUTE + (index % 2) * 30 * MINUTE);
 
-  // Create vehicles for some users (about 60% of users have vehicles)
-  console.log("🚗 Creating vehicles...");
-  const vehicles = [];
-  const usersWithVehicles = users.slice(0, 30); // First 30 users (60% of 50) have vehicles
-  
-  for (const user of usersWithVehicles) {
-    const make = randomElement(vehicleMakes);
-    const model = randomElement(vehicleModels[make]);
-    const vehicle: any = await prisma.vehicle.create({
-      data: {
-        userId: user.id,
-        make,
-        model,
-        year: randomInt(2015, 2024),
-        color: randomElement(colors),
-        licensePlate: generateLicensePlate(),
-        isDefault: vehicles.length === 0, // First vehicle is default
-        createdAt: randomDate(new Date(2024, 0, 1), new Date()),
-      },
-    });
-    vehicles.push(vehicle);
-  }
+  const rides = [
+    ...upcoming.map((trip, i) => ({
+      ...trip,
+      id: `${DEMO_ID_PREFIX}ride-${i + 1}`,
+      status: "upcoming",
+      dateTime: departure(1 + Math.floor((i * 28) / upcoming.length), i),
+      rating: 0,
+      review: "",
+      back: undefined as string | undefined,
+    })),
+    ...past.map((trip, i) => ({
+      ...trip,
+      id: `${DEMO_ID_PREFIX}ride-past-${i + 1}`,
+      status: "completed",
+      dateTime: departure(-3 - i * 3, i),
+    })),
+  ];
 
-  console.log(`✅ Created ${vehicles.length} vehicles`);
+  // Booked four weeks and a bit before leaving, so that right after a ride moves
+  // ahead its bookings and messages are still in the past.
+  const bookedAt = (ride: { dateTime: Date }) => new Date(ride.dateTime.getTime() - 28 * DAY - 6 * 60 * MINUTE);
 
-  // Create rides
-  console.log("🚙 Creating rides...");
-  const rides = [];
-  const now = new Date();
-  const pastDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000); // 30 days ago
-  const futureDate = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000); // 30 days from now
+  const seats = rides.flatMap((ride) => [
+    ...(ride.riders ?? []).map((rider) => ({ ride, rider, status: ride.status === "completed" ? "completed" : "accepted" })),
+    ...(ride.asking ?? []).map((rider) => ({ ride, rider, status: "pending" })),
+  ]);
+  const bookingId = (ride: { id: string }, rider: string) => `${ride.id.replace("ride", "booking")}-${rider}`;
 
-  const rideStatuses = ["upcoming", "upcoming", "upcoming", "completed", "completed", "cancelled"]; // More upcoming rides
-  const luggageOptions = ["none", "small", "medium", "large"];
+  await prisma.$transaction([
+    prisma.user.deleteMany({ where: { id: { startsWith: DEMO_ID_PREFIX } } }),
 
-  for (let i = 0; i < 40; i++) {
-    const driver = randomElement(usersWithVehicles);
-    const vehicle = vehicles.find(v => v.userId === driver.id) || randomElement(vehicles);
-    const origin = randomElement(canadianLocations);
-    const destination = randomElement(canadianLocations.filter(l => l.city !== origin.city));
-    
-    const rideDate = randomDate(pastDate, futureDate);
-    const isPast = rideDate < now;
-    const isFuture = rideDate > now;
-    
-    let status: string;
-    if (isPast) {
-      status = randomElement(["completed", "completed", "cancelled"]);
-    } else if (isFuture) {
-      status = randomElement(["upcoming", "upcoming", "upcoming", "upcoming", "cancelled"]);
-    } else {
-      status = "in_progress";
-    }
+    prisma.user.createMany({
+      data: people.map((person, i) => ({
+        id: userId(person.key),
+        name: person.name,
+        email: `${person.key}@example.com`,
+        image: `/demo/${person.key}.svg`,
+        university: person.university,
+        bio: person.bio,
+        createdAt: new Date(Date.UTC(2025, i % 12, 5 + i)),
+      })),
+    }),
 
-    const seatsTotal = randomInt(2, 5);
-    const seatsBooked = status === "completed" ? randomInt(1, seatsTotal - 1) : 
-                       status === "upcoming" ? randomInt(0, Math.floor(seatsTotal / 2)) : 0;
-    const seatsAvailable = seatsTotal - seatsBooked;
+    prisma.vehicle.createMany({
+      data: people.flatMap((person, i) => {
+        if (!person.car) return [];
+        const [make, model, year, color] = person.car as [string, string, number, string];
+        return [{ id: vehicleId(person.key), userId: userId(person.key), make, model, year, color, licensePlate: `DEMO ${String(i + 1).padStart(2, "0")}`, isDefault: true }];
+      }),
+    }),
 
-    const ride = await prisma.ride.create({
-      data: {
-        driverId: driver.id,
-        vehicleId: vehicle.id,
-        origin: `${origin.city}, QC`,
-        originLat: origin.lat + randomFloat(-0.1, 0.1),
-        originLng: origin.lng + randomFloat(-0.1, 0.1),
-        destination: `${destination.city}, ON`,
-        destinationLat: destination.lat + randomFloat(-0.1, 0.1),
-        destinationLng: destination.lng + randomFloat(-0.1, 0.1),
-        dateTime: rideDate,
-        pricePerSeat: Math.round(randomFloat(15, 80) * 10) / 10, // Round to nearest 10 cents (ends in .10, .20, .30, etc.)
-        seatsTotal,
-        seatsAvailable,
-        status,
-        luggageSpace: randomElement(luggageOptions),
-        petsAllowed: Math.random() > 0.8,
-        smokingAllowed: false,
-        musicAllowed: Math.random() > 0.3,
-        notes: Math.random() > 0.7 ? "Flexible on pickup time. Text me when you arrive!" : null,
-        createdAt: randomDate(new Date(rideDate.getTime() - 7 * 24 * 60 * 60 * 1000), rideDate),
-      },
-    });
-    rides.push(ride);
-  }
+    prisma.ride.createMany({
+      data: rides.map((ride, i) => ({
+        id: ride.id,
+        driverId: userId(ride.driver),
+        vehicleId: vehicleId(ride.driver),
+        origin: places[ride.from].label,
+        originLat: places[ride.from].lat,
+        originLng: places[ride.from].lng,
+        destination: places[ride.to].label,
+        destinationLat: places[ride.to].lat,
+        destinationLng: places[ride.to].lng,
+        dateTime: ride.dateTime,
+        pricePerSeat: ride.price,
+        seatsTotal: ride.seats,
+        seatsAvailable: ride.seats - (ride.riders?.length ?? 0),
+        notes: ride.notes,
+        status: ride.status,
+        luggageSpace: ride.luggage ?? "medium",
+        petsAllowed: ride.pets ?? false,
+        musicAllowed: i % 5 !== 4,
+        createdAt: new Date(bookedAt(ride).getTime() - DAY),
+      })),
+    }),
 
-  console.log(`✅ Created ${rides.length} rides`);
-
-  // Create bookings
-  console.log("🎫 Creating bookings...");
-  const bookings = [];
-  
-  for (const ride of rides) {
-    if (ride.status === "cancelled") continue;
-    
-    const driver = users.find(u => u.id === ride.driverId)!;
-    const availablePassengers = users.filter(u => u.id !== driver.id);
-    const numBookings = randomInt(0, Math.min(ride.seatsTotal - ride.seatsAvailable, availablePassengers.length));
-    
-    const selectedPassengers = availablePassengers
-      .sort(() => Math.random() - 0.5)
-      .slice(0, numBookings);
-
-    for (const passenger of selectedPassengers) {
-      let bookingStatus: string;
-      if (ride.status === "completed") {
-        bookingStatus = "completed";
-      } else if (ride.status === "upcoming") {
-        bookingStatus = randomElement(["pending", "accepted", "accepted", "accepted"]);
-      } else {
-        bookingStatus = "accepted";
-      }
-
-      const booking = await prisma.booking.create({
-        data: {
-          rideId: ride.id,
-          passengerId: passenger.id,
-          status: bookingStatus,
-          paymentStatus: bookingStatus === "accepted" || bookingStatus === "completed" ? "held" : null,
-          paymentAmount: ride.pricePerSeat,
-          paidAt: bookingStatus !== "pending" ? randomDate(ride.createdAt, ride.dateTime) : null,
-          confirmedAt: bookingStatus === "completed" ? randomDate(ride.dateTime, new Date(ride.dateTime.getTime() + 24 * 60 * 60 * 1000)) : null,
-          confirmDeadline: bookingStatus === "completed" ? new Date(ride.dateTime.getTime() + 24 * 60 * 60 * 1000) : null,
-          createdAt: randomDate(ride.createdAt, ride.dateTime),
-        },
-      });
-      bookings.push(booking);
-    }
-  }
-
-  console.log(`✅ Created ${bookings.length} bookings`);
-
-  // Create messages
-  console.log("💬 Creating messages...");
-  let messageCount = 0;
-  
-  for (const ride of rides.slice(0, 20)) { // Messages for first 20 rides
-    const driver = users.find(u => u.id === ride.driverId)!;
-    const rideBookings = bookings.filter(b => b.rideId === ride.id);
-    const participants = [driver, ...rideBookings.map(b => users.find(u => u.id === b.passengerId)!).filter(Boolean)];
-    
-    // System message
-    await prisma.message.create({
-      data: {
+    prisma.booking.createMany({
+      data: seats.map(({ ride, rider, status }) => ({
+        id: bookingId(ride, rider),
         rideId: ride.id,
-        senderId: null,
-        content: `${driver.name} created this ride`,
-        isSystem: true,
-        createdAt: ride.createdAt,
-      },
-    });
-    messageCount++;
+        passengerId: userId(rider),
+        status,
+        paymentStatus: status === "completed" ? "released" : "held",
+        paymentAmount: ride.price,
+        paidAt: bookedAt(ride),
+        confirmedAt: status === "completed" ? new Date(ride.dateTime.getTime() + DAY) : null,
+        confirmDeadline: new Date(ride.dateTime.getTime() + DAY),
+        createdAt: bookedAt(ride),
+      })),
+    }),
 
-    // User messages
-    const numMessages = randomInt(3, 12);
-    for (let i = 0; i < numMessages; i++) {
-      const sender = randomElement(participants);
-      const messages = [
-        "Hey! What time should we meet?",
-        "I'll be there 10 minutes early",
-        "Thanks for the ride!",
-        "See you soon!",
-        "Can we make a quick stop?",
-        "Perfect, see you then!",
-        "Running a bit late, be there in 5!",
-        "Thanks everyone!",
-        "Great ride today!",
-        "Looking forward to it!",
-      ];
-      
-      await prisma.message.create({
-        data: {
+    prisma.message.createMany({
+      data: rides.flatMap((ride, i) => {
+        const rider = ride.riders?.[0];
+        if (!rider) return [];
+        const start = bookedAt(ride).getTime();
+        const joined = { sender: null as string | null, content: `🎉 ${nameOf(rider)} has joined the ride!` };
+        const lines = chat[i % chat.length](ride.driver, rider).map(([sender, content]) => ({ sender, content }));
+        return [joined, ...lines].map(({ sender, content }, n) => ({
+          id: `${ride.id.replace("ride", "message")}-${n}`,
           rideId: ride.id,
-          senderId: sender.id,
-          content: randomElement(messages),
-          isSystem: false,
-          createdAt: randomDate(ride.createdAt, ride.dateTime),
-        },
-      });
-      messageCount++;
-    }
-  }
+          senderId: sender && userId(sender),
+          content,
+          isSystem: sender === null,
+          createdAt: new Date(start + (1 + n * 7) * MINUTE),
+        }));
+      }),
+    }),
 
-  console.log(`✅ Created ${messageCount} messages`);
-
-  // Create notifications
-  console.log("🔔 Creating notifications...");
-  let notificationCount = 0;
-  
-  for (const booking of bookings) {
-    const ride = rides.find(r => r.id === booking.rideId)!;
-    const driver = users.find(u => u.id === ride.driverId)!;
-    const passenger = users.find(u => u.id === booking.passengerId)!;
-
-    // Notification for driver
-    if (booking.status === "pending") {
-      await prisma.notification.create({
-        data: {
-          userId: driver.id,
-          type: "booking_request",
-          title: "New booking request",
-          message: `${passenger.name} requested a seat on your ride to ${ride.destination}`,
+    prisma.notification.createMany({
+      data: seats
+        .filter(({ status }) => status !== "completed")
+        .map(({ ride, rider, status }) => ({
+          id: `${bookingId(ride, rider).replace("booking", "notification")}`,
+          userId: userId(status === "pending" ? ride.driver : rider),
+          type: status === "pending" ? "booking_request" : "booking_accepted",
+          title: status === "pending" ? "New Booking Request" : "Booking Accepted! 🎉",
+          message:
+            status === "pending"
+              ? `${nameOf(rider)} wants to join your ride from ${area(ride.from)} to ${area(ride.to)}`
+              : `${nameOf(ride.driver)} accepted your request for the ride from ${area(ride.from)} to ${area(ride.to)}`,
           rideId: ride.id,
-          bookingId: booking.id,
-          read: Math.random() > 0.5,
-          createdAt: booking.createdAt,
-        },
-      });
-      notificationCount++;
-    }
+          bookingId: bookingId(ride, rider),
+          read: status !== "pending",
+          createdAt: bookedAt(ride),
+        })),
+    }),
 
-    // Notification for passenger
-    if (booking.status === "accepted") {
-      await prisma.notification.create({
-        data: {
-          userId: passenger.id,
-          type: "booking_accepted",
-          title: "Booking accepted!",
-          message: `${driver.name} accepted your booking request`,
-          rideId: ride.id,
-          bookingId: booking.id,
-          read: Math.random() > 0.3,
-          createdAt: booking.createdAt,
-        },
-      });
-      notificationCount++;
-    } else if (booking.status === "declined") {
-      await prisma.notification.create({
-        data: {
-          userId: passenger.id,
-          type: "booking_declined",
-          title: "Booking declined",
-          message: `${driver.name} declined your booking request`,
-          rideId: ride.id,
-          bookingId: booking.id,
-          read: true,
-          createdAt: booking.createdAt,
-        },
-      });
-      notificationCount++;
-    }
-  }
+    prisma.review.createMany({
+      data: rides
+        .filter((ride) => ride.review)
+        .flatMap((ride) => {
+          const rider = ride.riders![0];
+          const shared = { bookingId: bookingId(ride, rider), createdAt: new Date(ride.dateTime.getTime() + DAY) };
+          const id = ride.id.replace("ride", "review");
+          return [
+            { ...shared, id, reviewerId: userId(rider), revieweeId: userId(ride.driver), rating: ride.rating, comment: ride.review },
+            ...(ride.back
+              ? [{ ...shared, id: `${id}-back`, reviewerId: userId(ride.driver), revieweeId: userId(rider), rating: 5, comment: ride.back }]
+              : []),
+          ];
+        }),
+    }),
+  ]);
 
-  console.log(`✅ Created ${notificationCount} notifications`);
-
-  // Create reviews for completed bookings
-  console.log("⭐ Creating reviews...");
-  let reviewCount = 0;
-  const completedBookings = bookings.filter(b => b.status === "completed");
-  
-  for (const booking of completedBookings.slice(0, 15)) {
-    const ride = rides.find(r => r.id === booking.rideId)!;
-    const driver = users.find(u => u.id === ride.driverId)!;
-    const passenger = users.find(u => u.id === booking.passengerId)!;
-
-    // Passenger reviews driver
-    if (Math.random() > 0.2) {
-      await prisma.review.create({
-        data: {
-          bookingId: booking.id,
-          reviewerId: passenger.id,
-          revieweeId: driver.id,
-          rating: randomInt(4, 5), // Mostly positive
-          comment: randomElement([
-            "Great driver, very punctual!",
-            "Smooth ride, would book again.",
-            "Friendly and safe driver.",
-            "Thanks for the ride!",
-            "Comfortable car and great conversation.",
-            null, // Some without comments
-          ]),
-          createdAt: randomDate(ride.dateTime, new Date()),
-        },
-      });
-      reviewCount++;
-    }
-
-    // Driver reviews passenger
-    if (Math.random() > 0.3) {
-      await prisma.review.create({
-        data: {
-          bookingId: booking.id,
-          reviewerId: driver.id,
-          revieweeId: passenger.id,
-          rating: randomInt(4, 5),
-          comment: randomElement([
-            "Great passenger, on time!",
-            "Pleasant company.",
-            "Would drive again!",
-            null,
-          ]),
-          createdAt: randomDate(ride.dateTime, new Date()),
-        },
-      });
-      reviewCount++;
-    }
-  }
-
-  console.log(`✅ Created ${reviewCount} reviews`);
-
-  console.log("\n🎉 Seed completed successfully!");
-  console.log(`\n📊 Summary:`);
-  console.log(`   - ${users.length} users`);
-  console.log(`   - ${vehicles.length} vehicles`);
-  console.log(`   - ${rides.length} rides`);
-  console.log(`   - ${bookings.length} bookings`);
-  console.log(`   - ${messageCount} messages`);
-  console.log(`   - ${notificationCount} notifications`);
-  console.log(`   - ${reviewCount} reviews`);
-  console.log(`\n🔑 All seed users have password: password123`);
+  console.log(`Demo ready: ${people.length} people, ${rides.length} rides, ${seats.length} bookings`);
 }
 
 main()
-  .catch((e) => {
-    console.error("❌ Error seeding database:", e);
+  .catch((error) => {
+    console.error("Error creating demo data:", error);
     process.exit(1);
   })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
-
+  .finally(() => prisma.$disconnect());

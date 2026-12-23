@@ -25,7 +25,7 @@ export async function POST(request: Request) {
  }
 
  const body = await request.json();
- const { universityEmail, phone } = body;
+ const { universityEmail } = body;
 
  // Validate university email
  if (!universityEmail) {
@@ -56,7 +56,6 @@ export async function POST(request: Request) {
  where: { id: session.user.id },
  data: {
  university,
- phone: phone || null,
  },
  });
 

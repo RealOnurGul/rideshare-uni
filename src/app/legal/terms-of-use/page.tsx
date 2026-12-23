@@ -4,17 +4,8 @@ export default function TermsOfUsePage() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white py-12 px-4">
       <div className="max-w-4xl mx-auto">
-        <div className="bg-yellow-50 border-2 border-yellow-400 rounded-lg p-6 mb-8">
-          <h2 className="text-xl font-bold text-yellow-900 mb-3">⚠️ IMPORTANT DEMO SITE NOTICE</h2>
-          <p className="text-yellow-800 font-semibold">
-            This website is a DEMO/TEST SITE ONLY. This platform should NOT be used for actual ridesharing. 
-            There are NO guarantees regarding data safety, security, or privacy. All data may be deleted, 
-            modified, or exposed without notice. This is strictly a testing environment.
-          </p>
-        </div>
-
         <h1 className="text-4xl font-bold text-gray-900 mb-6">Terms of Use</h1>
-        <p className="text-gray-600 mb-8">Last updated: {new Date().toLocaleDateString()}</p>
+        <p className="text-gray-600 mb-8">Last updated: December 23, 2026</p>
 
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8 space-y-8">
           <section>
@@ -55,8 +46,7 @@ export default function TermsOfUsePage() {
             <ul className="list-disc list-inside text-gray-700 space-y-2 mb-4">
               <li><strong>NO availability guarantees</strong> - The site may be unavailable at any time</li>
               <li><strong>NO functionality guarantees</strong> - Features may not work as expected</li>
-              <li><strong>NO data safety guarantees</strong> - Data may be lost, deleted, or exposed</li>
-              <li><strong>NO security guarantees</strong> - The site is not production-ready</li>
+              <li><strong>NO data safety guarantees</strong> - Data may be lost</li>
               <li><strong>NO liability protection</strong> - Use at your own risk</li>
             </ul>
           </section>
@@ -72,25 +62,16 @@ export default function TermsOfUsePage() {
               <li>Enter real payment information or financial data</li>
               <li>Rely on this site for any real-world purpose</li>
               <li>Attempt to use this site commercially</li>
-              <li>Expect any level of data protection or privacy</li>
               <li>Hold us liable for any issues arising from use of this test site</li>
             </ul>
           </section>
 
           <section>
             <h2 className="text-2xl font-semibold text-gray-900 mb-4">5. User Content and Data</h2>
-            <p className="text-gray-700 mb-4">
-              Any content, data, or information you submit to this demo site:
-            </p>
-            <ul className="list-disc list-inside text-gray-700 space-y-2 mb-4">
-              <li>May be deleted, modified, or lost at any time without notice</li>
-              <li>May be visible to other test users or administrators</li>
-              <li>Is not protected by any privacy or data protection policies</li>
-              <li>May be used for testing and development purposes</li>
-            </ul>
-            <p className="text-gray-700 font-semibold">
-              <strong>DO NOT submit real personal information, real ride requests, or any data you 
-              need to keep private or secure.</strong>
+            <p className="text-gray-700">
+              Rides, reviews and messages you add can be seen by the people described in the{" "}
+              <Link href="/legal/privacy-policy" className="text-indigo-600 hover:text-indigo-800 underline">Privacy Policy</Link>,
+              which also covers how your data is handled and how to delete it.
             </p>
           </section>
 
@@ -101,7 +82,7 @@ export default function TermsOfUsePage() {
             </p>
             <ul className="list-disc list-inside text-gray-700 space-y-2 mb-4">
               <li>We disclaim all liability for any damages arising from use of this demo/test site</li>
-              <li>We are not responsible for any data loss, security breaches, or privacy violations</li>
+              <li>We are not responsible for any data loss</li>
               <li>We are not liable for any transportation, safety, or real-world consequences</li>
               <li>Use of this site is at your own risk with no warranties or protections</li>
             </ul>
