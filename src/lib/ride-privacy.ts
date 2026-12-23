@@ -59,6 +59,36 @@ export function withAreaNames<T extends { origin: string; destination: string }>
   return { ...ride, origin: areaLabel(ride.origin), destination: areaLabel(ride.destination) };
 }
 
+/**
+ * Which rides a list may hold. Other people's rides are only listed while they're open:
+ * upcoming, not left yet, with a free seat. Anything else is only for the people on it.
+ */
+export function rideListFilter(
+  viewerId: string,
+  ask: { history: boolean; status: string | null; from: Date | null; to: Date | null },
+  now = new Date()
+) {
+  const to = ask.to ? { lte: ask.to } : {};
+  if (!ask.history) {
+    const from = ask.from && ask.from > now ? ask.from : now;
+    return { status: "upcoming", seatsAvailable: { gt: 0 }, dateTime: { gte: from, ...to } };
+  }
+  return {
+    OR: [{ driverId: viewerId }, { bookings: { some: { passengerId: viewerId } } }],
+    ...(ask.status && ask.status !== "all" ? { status: ask.status } : {}),
+    ...(ask.from || ask.to ? { dateTime: { ...(ask.from ? { gte: ask.from } : {}), ...to } } : {}),
+  };
+}
+
+/** A driver can review someone who was on the ride, once it's over (or has at least left). */
+export function canRatePassenger(
+  booking: { status: string; ride: { status: string; dateTime: Date } },
+  now = new Date()
+): boolean {
+  if (!isConfirmedBooking(booking.status) || booking.ride.status === "cancelled") return false;
+  return booking.ride.dateTime <= now;
+}
+
 /** Accepted passengers keep access after the ride is completed. */
 export function isConfirmedBooking(status: string): boolean {
   return status === "accepted" || status === "completed";

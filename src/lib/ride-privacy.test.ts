@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { areaLabel, rideForViewer } from "./ride-privacy";
+import { areaLabel, canRatePassenger, rideForViewer, rideListFilter } from "./ride-privacy";
 
 const now = new Date("2026-01-01T12:00:00Z");
 const ride = {
@@ -62,4 +62,29 @@ test("past, cancelled and completed rides are hidden from people who weren't on 
     assert.equal(rideForViewer(closed, "stranger", now), null);
     assert.ok(rideForViewer(closed, "accepted", now));
   }
+});
+
+test("lists only show other people's rides while they're open", () => {
+  const ask = { history: false, status: "completed", from: new Date("2000-01-01"), to: null };
+  const open = { status: "upcoming", seatsAvailable: { gt: 0 } };
+  assert.deepEqual(rideListFilter("me", ask, now), { ...open, dateTime: { gte: now } });
+  const from = new Date("2026-02-01");
+  const to = new Date("2026-03-01");
+  assert.deepEqual(rideListFilter("me", { ...ask, from, to }, now), { ...open, dateTime: { gte: from, lte: to } });
+});
+
+test("history is only the viewer's own rides", () => {
+  const mine = { OR: [{ driverId: "me" }, { bookings: { some: { passengerId: "me" } } }] };
+  assert.deepEqual(rideListFilter("me", { history: true, status: "all", from: null, to: null }, now), mine);
+  const from = new Date("2000-01-01");
+  assert.deepEqual(rideListFilter("me", { history: true, status: "completed", from, to: null }, now), { ...mine, status: "completed", dateTime: { gte: from } });
+});
+
+test("drivers can only rate people who rode, after the ride left", () => {
+  const past = new Date("2026-01-01T08:00:00Z");
+  const rate = (status: string, ride: { status: string; dateTime: Date }) => canRatePassenger({ status, ride }, now);
+  for (const status of ["accepted", "completed"]) assert.equal(rate(status, { status: "completed", dateTime: past }), true);
+  for (const status of ["pending", "declined", "cancelled"]) assert.equal(rate(status, { status: "completed", dateTime: past }), false);
+  assert.equal(rate("accepted", { status: "completed", dateTime: ride.dateTime }), false);
+  assert.equal(rate("accepted", { status: "cancelled", dateTime: past }), false);
 });

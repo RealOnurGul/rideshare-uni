@@ -4,7 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { rowsVisibleTo } from "@/lib/demo";
 import { keepDemoFresh } from "@/lib/demo-refresh";
-import { withApproximateLocation } from "@/lib/ride-privacy";
+import { rideListFilter, withApproximateLocation } from "@/lib/ride-privacy";
 
 export async function GET(request: NextRequest) {
  try {
@@ -20,46 +20,20 @@ export async function GET(request: NextRequest) {
  const dateFrom = searchParams.get("dateFrom");
  const dateTo = searchParams.get("dateTo");
  const university = searchParams.get("university");
- const status = searchParams.get("status"); // "upcoming", "completed", "cancelled", or "all"
+ const status = searchParams.get("status"); // With history only: "upcoming", "completed", "cancelled", or "all"
  const includeHistory = searchParams.get("history") === "true";
 
- const where: Record<string, unknown> = { ...rowsVisibleTo(session.user.id) };
+ const dateOf = (value: string | null) => {
+ const date = value ? new Date(value) : null;
+ return date && !Number.isNaN(date.getTime()) ? date : null;
+ };
+ const to = dateOf(dateTo);
+ to?.setDate(to.getDate() + 1);
 
- // Default: only show upcoming rides with available seats
- if (!includeHistory) {
- where.status = status || "upcoming";
- where.seatsAvailable = { gt: 0 };
- where.dateTime = { gte: new Date() };
- } else {
- // History is personal: only rides the user drove or booked
- where.OR = [
- { driverId: session.user.id },
- { bookings: { some: { passengerId: session.user.id } } },
- ];
- // Only filter by status if explicitly provided and not "all"
- if (status && status !== "all") {
- where.status = status;
- }
- }
-
- // Date range filtering
- if (dateFrom || dateTo) {
- const dateFilter: { gte?: Date; lte?: Date } = {};
- 
- if (dateFrom) {
- dateFilter.gte = new Date(dateFrom);
- } else if (!includeHistory) {
- dateFilter.gte = new Date();
- }
- 
- if (dateTo) {
- const endDate = new Date(dateTo);
- endDate.setDate(endDate.getDate() + 1);
- dateFilter.lte = endDate;
- }
- 
- where.dateTime = dateFilter;
- }
+ const where: Record<string, unknown> = {
+ ...rowsVisibleTo(session.user.id),
+ ...rideListFilter(session.user.id, { history: includeHistory, status, from: dateOf(dateFrom), to }),
+ };
 
  if (university) {
  where.driver = { university: { contains: university } };

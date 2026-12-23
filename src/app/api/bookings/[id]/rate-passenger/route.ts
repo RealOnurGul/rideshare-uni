@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { canRatePassenger } from "@/lib/ride-privacy";
 
 // POST /api/bookings/[id]/rate-passenger - Driver rates a passenger
 export async function POST(
@@ -23,7 +24,7 @@ export async function POST(
  where: { id: bookingId },
  include: {
  ride: {
- select: { driverId: true },
+ select: { driverId: true, status: true, dateTime: true },
  },
  passenger: {
  select: { id: true, name: true },
@@ -40,6 +41,13 @@ export async function POST(
  return NextResponse.json(
  { error: "Only the driver can rate passengers" },
  { status: 403 }
+ );
+ }
+
+ if (!canRatePassenger(booking)) {
+ return NextResponse.json(
+ { error: "You can only rate someone who rode with you, after the ride" },
+ { status: 400 }
  );
  }
 
